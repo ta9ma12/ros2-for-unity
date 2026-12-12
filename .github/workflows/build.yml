@@ -7,6 +7,12 @@ name: Build assets
 
 on:
   workflow_dispatch:
+    inputs:
+      platforms:
+        description: Platforms to build
+        type: choice
+        options: [all, ubuntu, android, windows]
+        default: all
 
 permissions:
   contents: read
@@ -36,6 +42,7 @@ jobs:
   ubuntu:
     name: Ubuntu ${{ matrix.mode }}
     needs: setup
+    if: contains(fromJSON('["all", "ubuntu"]'), inputs.platforms)
     runs-on: ${{ needs.setup.outputs.ubuntu-runner }}
     strategy:
       fail-fast: false
@@ -90,6 +97,7 @@ jobs:
   android:
     name: Android arm64-v8a
     needs: setup
+    if: contains(fromJSON('["all", "android"]'), inputs.platforms)
     runs-on: ${{ needs.setup.outputs.ubuntu-runner }}
     env:
       DISTRO: ${{ needs.setup.outputs.distro }}
@@ -133,6 +141,7 @@ jobs:
   windows:
     name: Windows ${{ matrix.mode }}
     needs: setup
+    if: contains(fromJSON('["all", "windows"]'), inputs.platforms)
     runs-on: windows-2022
     strategy:
       fail-fast: false
