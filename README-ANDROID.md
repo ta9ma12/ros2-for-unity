@@ -6,7 +6,7 @@ The Android build cross-compiles `ros2cs` and the ROS2 core libraries with the A
 
 ## Building
 
-We assume that working directory is `~/ros2-for-unity` and we are using `ROS2 humble`.
+We assume that working directory is `~/ros2-for-unity` and we are using `ROS2 jazzy` (replace with `humble` where applicable).
 
 ### Prerequisites
 
@@ -17,7 +17,7 @@ We assume that working directory is `~/ros2-for-unity` and we are using `ROS2 hu
 
 * Source ROS2.
     ```bash
-    . /opt/ros/humble/setup.bash
+    . /opt/ros/jazzy/setup.bash
     ```
 * Enter `Ros2ForUnity` working directory.
     ```bash
