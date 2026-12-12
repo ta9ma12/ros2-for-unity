@@ -73,6 +73,9 @@ jobs:
         run: |
           source /opt/ros/${DISTRO}/setup.bash
           ./build.sh ${{ matrix.mode == 'standalone' && '--standalone' || '' }}
+      - name: Environment of the packages that failed to build
+        if: failure()
+        run: .github/scripts/show_colcon_failures.sh build
       - name: Zip
         run: |
           cd install/asset
@@ -95,6 +98,16 @@ jobs:
           source /opt/ros/${DISTRO}/setup.bash
           if [ "$DISTRO" = humble ]; then export ROS_LOCALHOST_ONLY=1; else export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST; fi
           .github/scripts/ros2cs_smoke_test.sh install
+      # Which system libraries a machine without ROS 2 needs: a clean Ubuntu image lists the missing ones
+      - name: System libraries that the standalone plugins need from Ubuntu
+        if: matrix.mode == 'standalone'
+        continue-on-error: true
+        run: |
+          image=ubuntu:$(lsb_release -rs)
+          docker run --rm -v "$PWD/install/asset/Ros2ForUnity:/asset:ro" -v "$PWD/.github/scripts:/scripts:ro" $image bash -c \
+            'apt-get -qq update > /dev/null && apt-get -qq install -y --no-install-recommends binutils python3 > /dev/null && python3 /scripts/check_asset.py linux /asset --standalone' \
+            | tee system_libraries.txt
+          echo "On a clean $image: $(grep -o '=> not found' system_libraries.txt | wc -l) unresolved, $(grep -o '[^ ]* => not found' system_libraries.txt | sort -u | tr '\n' ' ')" >> "$GITHUB_STEP_SUMMARY"
 
   android:
     name: Android arm64-v8a
@@ -129,6 +142,9 @@ jobs:
         run: |
           source /opt/ros/${DISTRO}/setup.bash
           ./build_android.sh --ndk-path "$ANDROID_NDK_HOME" --api-level $API_LEVEL
+      - name: Environment of the packages that failed to build
+        if: failure()
+        run: .github/scripts/show_colcon_failures.sh build_android
       - name: Zip
         run: |
           cd install/asset
