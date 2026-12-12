@@ -151,7 +151,8 @@ def check_android():
         return names
 
     libs = {p.name: p for p in sorted(plugins.glob("*.so"))}
-    system = {p.name: p for p in system_dir.glob("*.so")}
+    # Some of them, such as libc++.so, are linker scripts
+    system = {p.name: p for p in system_dir.glob("*.so") if p.open("rb").read(4) == b"\x7fELF"}
     needed, defined = {}, {}
     for name, path in libs.items():
         header = run(readelf, "-h", path)
