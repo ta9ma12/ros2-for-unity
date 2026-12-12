@@ -23,6 +23,7 @@ Supported OSes:
 - Ubuntu 20.04 (bash)
 - Windows 10* (powershell)
 - Windows 11* (powershell)
+- Android (arm64-v8a), built on Ubuntu
 
 > \* ROS2 Galactic and Humble support only Windows 10 ([ROS 2 Windows system requirements](https://docs.ros.org/en/humble/Installation/Windows-Install-Binary.html#system-requirements)), but it is proven that it also works fine on Windows 11.
 
@@ -58,6 +59,7 @@ It has its own README and scripting, but for building the Unity Asset, please us
 Please see OS-specific instructions:
 - [Instructions for Ubuntu](README-UBUNTU.md)
 - [Instructions for Windows](README-WINDOWS.md)
+- [Instructions for Android](README-ANDROID.md)
 
 ## Custom messages
 
