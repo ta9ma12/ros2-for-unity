@@ -51,8 +51,6 @@ jobs:
     env:
       DISTRO: ${{ needs.setup.outputs.distro }}
       ASSET: Ros2ForUnity_${{ needs.setup.outputs.distro }}_${{ matrix.mode }}_${{ needs.setup.outputs.ubuntu-name }}
-      # With the setuptools that setup-ros installs, Python modules would go to install/local/, off the Python path
-      DEB_PYTHON_INSTALL_LAYOUT: deb_system
     steps:
       - uses: actions/checkout@v7
       - uses: ros-tooling/setup-ros@v0.7
@@ -127,8 +125,6 @@ jobs:
       DISTRO: ${{ needs.setup.outputs.distro }}
       ASSET: Ros2ForUnity_${{ needs.setup.outputs.distro }}_standalone_android
       API_LEVEL: 28
-      # With the setuptools that setup-ros installs, Python modules would go to install/local/, off the Python path
-      DEB_PYTHON_INSTALL_LAYOUT: deb_system
     steps:
       - uses: actions/checkout@v7
       - uses: ros-tooling/setup-ros@v0.7
@@ -192,36 +188,22 @@ jobs:
           dotnet-version: 8.0.x
       # colcon builds within a Visual Studio command prompt
       - uses: ilammy/msvc-dev-cmd@v1
-      # Humble: the ROS 2 binary release with Python 3.8, Chocolatey and pip dependencies
-      - if: needs.setup.outputs.distro == 'humble'
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.8'
-      - if: needs.setup.outputs.distro == 'humble'
-        uses: ros-tooling/setup-ros@v0.7
-        with:
-          required-ros-distributions: humble
-      - if: needs.setup.outputs.distro == 'humble'
-        name: ROS 2 environment
-        run: |
-          $setup = Get-ChildItem C:\dev\humble -Filter local_setup.ps1 -Recurse -Depth 2 | Select-Object -First 1
-          ". `"$($setup.FullName)`"" | Out-File -Encoding utf8 "$env:RUNNER_TEMP\ros_env.ps1"
-          "ROS_BIN=$(Join-Path $setup.DirectoryName bin)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-      # Jazzy: the ROS 2 binary release with its pixi (conda-forge) dependencies, as in the installation guide
-      - if: needs.setup.outputs.distro != 'humble'
-        name: Download pixi.toml
+      # The ROS 2 binary release with its pixi (conda-forge) dependencies, as in the installation guide
+      - name: Download pixi.toml
         run: |
           New-Item -ItemType Directory -Force C:\pixi_ws | Out-Null
           Invoke-WebRequest "https://raw.githubusercontent.com/ros2/ros2/refs/heads/$env:DISTRO/pixi.toml" -OutFile C:\pixi_ws\pixi.toml
-      - if: needs.setup.outputs.distro != 'humble'
-        uses: prefix-dev/setup-pixi@v0.11.3
+      - uses: prefix-dev/setup-pixi@v0.11.3
         with:
           manifest-path: C:\pixi_ws\pixi.toml
           cache: false
-      - if: needs.setup.outputs.distro != 'humble'
-        name: Install ROS 2 and set up its environment
+      - name: Install ROS 2 and set up its environment
         run: |
-          $releases = @{ jazzy = "release-jazzy-20260128/ros2-jazzy-20260128-windows-release-amd64.zip" }
+          # The newest releases with a Windows build
+          $releases = @{
+            humble = "release-humble-20260220/ros2-humble-20260220-windows-release-amd64.zip"
+            jazzy = "release-jazzy-20260128/ros2-jazzy-20260128-windows-release-amd64.zip"
+          }
           Invoke-WebRequest "https://github.com/ros2/ros2/releases/download/$($releases[$env:DISTRO])" -OutFile "$env:RUNNER_TEMP\ros2.zip"
           7z x -y -oC:\pixi_ws "$env:RUNNER_TEMP\ros2.zip" | Out-Null
           @(
@@ -229,8 +211,7 @@ jobs:
             '. C:\pixi_ws\ros2-windows\local_setup.ps1'
           ) | Out-File -Encoding utf8 "$env:RUNNER_TEMP\ros_env.ps1"
           "ROS_BIN=C:\pixi_ws\ros2-windows\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
-      - if: needs.setup.outputs.distro != 'humble'
-        name: Versions of the pixi packages
+      - name: Versions of the pixi packages
         run: |
           $list = pixi list --manifest-path C:\pixi_ws\pixi.toml | Out-String
           Write-Output $list
