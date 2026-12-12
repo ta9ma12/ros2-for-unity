@@ -84,7 +84,7 @@ jobs:
           ./build.sh ${{ matrix.mode == 'standalone' && '--standalone' || '' }}
       - name: Environment of the packages that failed to build
         if: failure()
-        run: .github/scripts/show_colcon_failures.sh build
+        run: .github/scripts/show_colcon_failures.sh build install
       - name: Zip
         run: |
           cd install/asset
@@ -156,7 +156,7 @@ jobs:
           ./build_android.sh --ndk-path "$ANDROID_NDK_HOME" --api-level $API_LEVEL
       - name: Environment of the packages that failed to build
         if: failure()
-        run: .github/scripts/show_colcon_failures.sh build_android
+        run: .github/scripts/show_colcon_failures.sh build_android install_android
       - name: Zip
         run: |
           cd install/asset
