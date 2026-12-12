@@ -18,3 +18,5 @@ find install/lib/dotnet/ -maxdepth 1 -not -name "*.pdb" -type f -exec cp {} ${pl
 cp $SCRIPTPATH/install/standalone/* ${pluginDir}/Linux/x86_64/ 2>/dev/null
 find install/lib/ -maxdepth 1 -not -name "*_python.so" -type f -exec cp {} ${pluginDir}/Linux/x86_64/ \;
 cp $SCRIPTPATH/install/resources/*.so ${pluginDir}/Linux/x86_64/ 2>/dev/null
+# Unity would use these plugins in Android builds too, where the Android plugins have the same names
+python3 $SCRIPTPATH/src/scripts/android_plugin_meta.py --exclude ${pluginDir}/Linux/x86_64/
