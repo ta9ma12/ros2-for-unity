@@ -51,6 +51,8 @@ jobs:
     env:
       DISTRO: ${{ needs.setup.outputs.distro }}
       ASSET: Ros2ForUnity_${{ needs.setup.outputs.distro }}_${{ matrix.mode }}_${{ needs.setup.outputs.ubuntu-name }}
+      # With the setuptools that setup-ros installs, Python modules would go to install/local/, off the Python path
+      DEB_PYTHON_INSTALL_LAYOUT: deb_system
     steps:
       - uses: actions/checkout@v7
       - uses: ros-tooling/setup-ros@v0.7
@@ -103,6 +105,8 @@ jobs:
       DISTRO: ${{ needs.setup.outputs.distro }}
       ASSET: Ros2ForUnity_${{ needs.setup.outputs.distro }}_standalone_android
       API_LEVEL: 28
+      # With the setuptools that setup-ros installs, Python modules would go to install/local/, off the Python path
+      DEB_PYTHON_INSTALL_LAYOUT: deb_system
     steps:
       - uses: actions/checkout@v7
       - uses: ros-tooling/setup-ros@v0.7
@@ -158,6 +162,8 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
+      # colcon builds within a Visual Studio command prompt
+      - uses: ilammy/msvc-dev-cmd@v1
       # Humble: the ROS 2 binary release with Python 3.8, Chocolatey and pip dependencies
       - if: needs.setup.outputs.distro == 'humble'
         uses: actions/setup-python@v7
