@@ -64,6 +64,15 @@ jobs:
       # Cyclone DDS is shipped with the standalone assets, as in the earlier releases
       - name: Install patchelf and Cyclone DDS
         run: sudo apt-get install -y --no-install-recommends patchelf zip ros-${DISTRO}-rmw-cyclonedds-cpp
+      - name: Versions of the ROS 2 and system packages the plugins come from
+        run: |
+          {
+            echo '### Package versions'
+            echo '```'
+            dpkg-query -W -f '${Package} ${Version}\n' "ros-${DISTRO}-*" | grep -E "^ros-${DISTRO}-(rcl|rcl-yaml-param-parser|rcl-logging-interface|rcl-logging-spdlog|rcutils|rcpputils|rmw|rmw-implementation|rmw-dds-common|rmw-fastrtps-cpp|rmw-fastrtps-shared-cpp|rmw-cyclonedds-cpp|cyclonedds|iceoryx-[a-z-]*|fastrtps|fastcdr|foonathan-memory-vendor|rosidl-[a-z-]*|tracetools|ament-index-cpp|spdlog-vendor|libyaml-vendor|tf2|tf2-ros|common-interfaces|rcl-interfaces|example-interfaces|unique-identifier-msgs) " | awk 'NF == 2'
+            dpkg-query -W -f '${Package} ${Version}\n' 'liblttng-ust*' 'libspdlog*' 'libfmt*' 'libyaml-0*' 'libtinyxml2*' 2>/dev/null | awk 'NF == 2'
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Pull repositories
         run: |
           source /opt/ros/${DISTRO}/setup.bash
@@ -137,6 +146,9 @@ jobs:
         run: |
           source /opt/ros/${DISTRO}/setup.bash
           ./pull_repositories_android.sh
+      - name: Sources of the Android libraries
+        run: |
+          { echo '### Android sources'; echo '```yaml'; vcs export --exact src/ros2cs/android/src; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
           echo "ros2cs $(git -C src/ros2cs rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Build
         run: |
@@ -217,6 +229,12 @@ jobs:
             '. C:\pixi_ws\ros2-windows\local_setup.ps1'
           ) | Out-File -Encoding utf8 "$env:RUNNER_TEMP\ros_env.ps1"
           "ROS_BIN=C:\pixi_ws\ros2-windows\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - if: needs.setup.outputs.distro != 'humble'
+        name: Versions of the pixi packages
+        run: |
+          $list = pixi list --manifest-path C:\pixi_ws\pixi.toml | Out-String
+          Write-Output $list
+          Add-Content $env:GITHUB_STEP_SUMMARY -Value @('### pixi packages', '```', $list, '```')
       - name: Pull repositories
         run: |
           . "$env:RUNNER_TEMP\ros_env.ps1"
