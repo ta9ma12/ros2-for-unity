@@ -1,0 +1,223 @@
+# Builds the assets of this branch, in the layout of the release zips, and checks them:
+# - Ubuntu and Windows, standalone and overlay: the ros2cs talker and listener against the ros2 CLI,
+#   and the libraries loaded at run time (standalone: without the ROS 2 installation)
+# - Android: cross-compiled with the NDK of the runner, the libraries checked without a device
+# The ROS 2 distribution is the ros2cs version in ros2cs.repos, the branch of the same name.
+name: Build assets
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    name: ROS 2 distribution
+    runs-on: ubuntu-latest
+    outputs:
+      distro: ${{ steps.distro.outputs.distro }}
+      ubuntu-runner: ${{ steps.distro.outputs.ubuntu-runner }}
+      ubuntu-name: ${{ steps.distro.outputs.ubuntu-name }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: distro
+        run: |
+          distro=$(sed -n 's/^[[:space:]]*version:[[:space:]]*//p' ros2cs.repos | tr -d '[:space:]')
+          case "$distro" in
+            humble) runner=ubuntu-22.04; name=ubuntu22 ;;
+            jazzy) runner=ubuntu-24.04; name=ubuntu24 ;;
+            *) echo "::error file=ros2cs.repos::ros2cs version '$distro' is not a ROS 2 distribution of this workflow"; exit 1 ;;
+          esac
+          echo "distro=$distro" >> "$GITHUB_OUTPUT"
+          echo "ubuntu-runner=$runner" >> "$GITHUB_OUTPUT"
+          echo "ubuntu-name=$name" >> "$GITHUB_OUTPUT"
+
+  ubuntu:
+    name: Ubuntu ${{ matrix.mode }}
+    needs: setup
+    runs-on: ${{ needs.setup.outputs.ubuntu-runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [standalone, overlay]
+    env:
+      DISTRO: ${{ needs.setup.outputs.distro }}
+      ASSET: Ros2ForUnity_${{ needs.setup.outputs.distro }}_${{ matrix.mode }}_${{ needs.setup.outputs.ubuntu-name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: ${{ needs.setup.outputs.distro }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # Cyclone DDS is shipped with the standalone assets, as in the earlier releases
+      - name: Install patchelf and Cyclone DDS
+        run: sudo apt-get install -y --no-install-recommends patchelf zip ros-${DISTRO}-rmw-cyclonedds-cpp
+      - name: Pull repositories
+        run: |
+          source /opt/ros/${DISTRO}/setup.bash
+          ./pull_repositories.sh
+          echo "ros2cs $(git -C src/ros2cs rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build
+        run: |
+          source /opt/ros/${DISTRO}/setup.bash
+          ./build.sh ${{ matrix.mode == 'standalone' && '--standalone' || '' }}
+      - name: Zip
+        run: |
+          cd install/asset
+          zip -q -r "$GITHUB_WORKSPACE/$ASSET.zip" Ros2ForUnity
+          ls -l "$GITHUB_WORKSPACE/$ASSET.zip" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ASSET }}
+          path: ${{ env.ASSET }}.zip
+          if-no-files-found: error
+      - name: Check the plugins
+        run: |
+          if [ "${{ matrix.mode }}" = standalone ]; then
+            python3 .github/scripts/check_asset.py linux install/asset/Ros2ForUnity --standalone
+          else
+            python3 .github/scripts/check_asset.py linux install/asset/Ros2ForUnity --extra-dir /opt/ros/${DISTRO}/lib
+          fi
+      - name: ros2cs talker and listener against the ros2 CLI
+        run: |
+          source /opt/ros/${DISTRO}/setup.bash
+          if [ "$DISTRO" = humble ]; then export ROS_LOCALHOST_ONLY=1; else export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST; fi
+          .github/scripts/ros2cs_smoke_test.sh install
+
+  android:
+    name: Android arm64-v8a
+    needs: setup
+    runs-on: ${{ needs.setup.outputs.ubuntu-runner }}
+    env:
+      DISTRO: ${{ needs.setup.outputs.distro }}
+      ASSET: Ros2ForUnity_${{ needs.setup.outputs.distro }}_standalone_android
+      API_LEVEL: 28
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: ${{ needs.setup.outputs.distro }}
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Android NDK of the runner
+        run: |
+          echo "NDK: $ANDROID_NDK_HOME"
+          echo "NDK $(sed -n 's/^Pkg.Revision *= *//p' "$ANDROID_NDK_HOME/source.properties")" | tee -a "$GITHUB_STEP_SUMMARY"
+          sudo apt-get install -y --no-install-recommends zip
+      - name: Pull repositories
+        run: |
+          source /opt/ros/${DISTRO}/setup.bash
+          ./pull_repositories_android.sh
+          echo "ros2cs $(git -C src/ros2cs rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build
+        run: |
+          source /opt/ros/${DISTRO}/setup.bash
+          ./build_android.sh --ndk-path "$ANDROID_NDK_HOME" --api-level $API_LEVEL
+      - name: Zip
+        run: |
+          cd install/asset
+          zip -q -r "$GITHUB_WORKSPACE/$ASSET.zip" Ros2ForUnity
+          ls -l "$GITHUB_WORKSPACE/$ASSET.zip" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ASSET }}
+          path: ${{ env.ASSET }}.zip
+          if-no-files-found: error
+      - name: Check the plugins
+        run: python3 .github/scripts/check_asset.py android install/asset/Ros2ForUnity --ndk "$ANDROID_NDK_HOME" --api $API_LEVEL
+
+  windows:
+    name: Windows ${{ matrix.mode }}
+    needs: setup
+    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [standalone, overlay]
+    env:
+      DISTRO: ${{ needs.setup.outputs.distro }}
+      ASSET: Ros2ForUnity_${{ needs.setup.outputs.distro }}_${{ matrix.mode }}_windows11
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # Humble: the ROS 2 binary release with Python 3.8, Chocolatey and pip dependencies
+      - if: needs.setup.outputs.distro == 'humble'
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.8'
+      - if: needs.setup.outputs.distro == 'humble'
+        uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: humble
+      - if: needs.setup.outputs.distro == 'humble'
+        name: ROS 2 environment
+        run: |
+          $setup = Get-ChildItem C:\dev\humble -Filter local_setup.ps1 -Recurse -Depth 2 | Select-Object -First 1
+          ". `"$($setup.FullName)`"" | Out-File -Encoding utf8 "$env:RUNNER_TEMP\ros_env.ps1"
+          "ROS_BIN=$(Join-Path $setup.DirectoryName bin)" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      # Jazzy: the ROS 2 binary release with its pixi (conda-forge) dependencies, as in the installation guide
+      - if: needs.setup.outputs.distro != 'humble'
+        name: Download pixi.toml
+        run: |
+          New-Item -ItemType Directory -Force C:\pixi_ws | Out-Null
+          Invoke-WebRequest "https://raw.githubusercontent.com/ros2/ros2/refs/heads/$env:DISTRO/pixi.toml" -OutFile C:\pixi_ws\pixi.toml
+      - if: needs.setup.outputs.distro != 'humble'
+        uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          manifest-path: C:\pixi_ws\pixi.toml
+          cache: false
+      - if: needs.setup.outputs.distro != 'humble'
+        name: Install ROS 2 and set up its environment
+        run: |
+          $releases = @{ jazzy = "release-jazzy-20260128/ros2-jazzy-20260128-windows-release-amd64.zip" }
+          Invoke-WebRequest "https://github.com/ros2/ros2/releases/download/$($releases[$env:DISTRO])" -OutFile "$env:RUNNER_TEMP\ros2.zip"
+          7z x -y -oC:\pixi_ws "$env:RUNNER_TEMP\ros2.zip" | Out-Null
+          @(
+            '(& pixi shell-hook --manifest-path C:\pixi_ws\pixi.toml --shell powershell) | Out-String | Invoke-Expression',
+            '. C:\pixi_ws\ros2-windows\local_setup.ps1'
+          ) | Out-File -Encoding utf8 "$env:RUNNER_TEMP\ros_env.ps1"
+          "ROS_BIN=C:\pixi_ws\ros2-windows\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Pull repositories
+        run: |
+          . "$env:RUNNER_TEMP\ros_env.ps1"
+          .\pull_repositories.ps1
+          "ros2cs $(git -C src/ros2cs rev-parse HEAD)" | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+      - name: Build
+        run: |
+          . "$env:RUNNER_TEMP\ros_env.ps1"
+          if ("${{ matrix.mode }}" -eq "standalone") { .\build.ps1 -standalone } else { .\build.ps1 }
+          if (-not (Test-Path install\asset\Ros2ForUnity\Plugins\Windows\x86_64\ros2cs_native.dll)) { exit 1 }
+      - name: Zip
+        run: |
+          Push-Location install\asset
+          7z a -tzip "$env:GITHUB_WORKSPACE\$env:ASSET.zip" Ros2ForUnity | Out-Null
+          Pop-Location
+          Get-Item "$env:ASSET.zip" | Format-Table Name, Length | Out-String | Tee-Object -Append -FilePath $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.ASSET }}
+          path: ${{ env.ASSET }}.zip
+          if-no-files-found: error
+      - name: Check the plugins
+        run: |
+          python -m pip install --quiet pefile
+          if ("${{ matrix.mode }}" -eq "standalone") {
+            python .github\scripts\check_asset.py windows install\asset\Ros2ForUnity --standalone
+          } else {
+            python .github\scripts\check_asset.py windows install\asset\Ros2ForUnity --extra-dir $env:ROS_BIN
+          }
+          exit $LASTEXITCODE
+      - name: ros2cs talker and listener against the ros2 CLI
+        run: |
+          . "$env:RUNNER_TEMP\ros_env.ps1"
+          if ($env:DISTRO -eq "humble") { $env:ROS_LOCALHOST_ONLY = "1" } else { $env:ROS_AUTOMATIC_DISCOVERY_RANGE = "LOCALHOST" }
+          .github\scripts\ros2cs_smoke_test.ps1 install
