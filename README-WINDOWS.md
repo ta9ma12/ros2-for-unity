@@ -1,103 +1,64 @@
-# ROS2 For Unity - Windows 10
+# ROS2 For Unity - Windows
 
-This readme contains information specific to Window 10. For general information, please see [README.md](README.md).
+**English** | [日本語](README-WINDOWS.ja.md)
+
+How to build the asset on Windows 10 / 11 (x64), and remarks on using it there. For an overview and the release zips, see [README.md](README.md).
+
+The build uses the ROS 2 binary releases for Windows and their pixi (conda-forge) environment, as the release zips do: `ros2-jazzy-20260128-windows-release-amd64.zip` for Jazzy and `ros2-humble-20260220-windows-release-amd64.zip` for Humble. [`.github/workflows/build.yml`](.github/workflows/build.yml) shows every step of the build on a clean machine.
 
 ## Building
 
-We assume that working directory is `C:\dev` and we are using `ROS2 galactic` (replace with `foxy` or `humble` where applicable).
-
 ### Prerequisites
 
-It is necessary to complete all the steps for `ros2cs` [Prerequisites](https://github.com/RobotecAI/ros2cs/blob/master/README-WINDOWS.md#prerequisites) and consider [Important notices](https://github.com/RobotecAI/ros2cs/blob/master/README-WINDOWS.md#important-notices) sections.
-
-The recent ROS 2 Humble and Jazzy binary releases for Windows (e.g. `ros2-humble-20260220-windows-release-amd64.zip`, `ros2-jazzy-20260128-windows-release-amd64.zip`) are built with the dependencies of `pixi.toml` in the branch of the distribution in [ros2/ros2](https://github.com/ros2/ros2) (conda-forge packages, Python 3.10 for Humble, 3.12 for Jazzy). Install them as in the [Jazzy installation guide](https://docs.ros.org/en/jazzy/Installation/Windows-Install-Binary.html), with the `pixi.toml` of your distribution, and build in a `Developer PowerShell for VS` in which the pixi environment is active and ROS 2 is sourced, e.g.:
-
-```powershell
-cd C:\pixi_ws
-pixi shell
-C:\pixi_ws\ros2-windows\local_setup.ps1
-```
-
-The standalone build copies the DLLs from outside ROS 2 that the ROS 2 libraries need (from the pixi environment, such as spdlog and fmt, and the Visual C++ runtime) with `dumpbin`, which comes with Visual Studio. [`.github/workflows/build.yml`](.github/workflows/build.yml) builds both distributions this way.
+1. Visual Studio 2022 with the `Desktop development with C++` workload.
+2. ROS 2 Jazzy or Humble, from the binary release, with pixi, as in the [Jazzy installation guide](https://docs.ros.org/en/jazzy/Installation/Windows-Install-Binary.html). For Humble, use the `pixi.toml` of the `humble` branch of [ros2/ros2](https://github.com/ros2/ros2) and the Humble binary release. The examples below assume that both are in `C:\pixi_ws`, with ROS 2 in `C:\pixi_ws\ros2-windows`. The pixi environment also brings git, CMake, colcon and vcstool.
+3. The [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+4. Long paths: the build creates deep paths. Set the registry value `LongPathsEnabled` in `HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\FileSystem` to `1`, or clone the repository into a short path such as `C:\dev`.
 
 ### Steps
 
-* Make sure [long paths on Windows are enabled](https://github.com/RobotecAI/ros2cs/blob/master/README-WINDOWS.md#important-notices)
-* Make sure you open [`Developer PowerShell for VS` with administrator privileges](https://github.com/RobotecAI/ros2cs/blob/master/README-WINDOWS.md#important-notices)
-* For `ros2 galactic` distribution, it is best to [create a `C:\ci\ws\install\include` directory](https://github.com/RobotecAI/ros2cs/blob/master/README-WINDOWS.md#important-notices)
-* Clone this project.
-  ```powershell
-  git clone git@github.com:RobotecAI/ros2-for-unity.git C:\dev\ros2-for-unity
-  ```
-* Source your ROS2 installation (`C:\dev\ros2_foxy\local_setup.ps1`) in the terminal before you proceed.
-  ```
-  C:\dev\ros2_foxy\local_setup.ps1
-  ```
-* Enter `Ros2ForUnity` working directory.
+1. Open `Developer PowerShell for VS 2022`, activate the pixi environment and source ROS 2. Build in this terminal.
     ```powershell
+    cd C:\pixi_ws
+    pixi shell
+    C:\pixi_ws\ros2-windows\local_setup.ps1
+    ```
+2. Clone the branch of your distribution.
+    ```powershell
+    $distro = "jazzy"   # or "humble"
+    git clone -b $distro https://github.com/ta9ma12/ros2-for-unity.git C:\dev\ros2-for-unity
     cd C:\dev\ros2-for-unity
     ```
-* Set up you custom messages in `ros2_for_unity_custom_messages.repos`
-* Import necessary and custom messages repositories.
+3. (optional) List the repositories of your custom messages in `ros2_for_unity_custom_messages.repos`, see [Messages](README.md#messages).
+4. Import ros2cs, the message repositories and your custom messages into `src\ros2cs`:
     ```powershell
     .\pull_repositories.ps1
     ```
-    > *NOTE* `pull_repositories.ps1` script doesn't update already existing repositories, you have to remove `src\ros2cs` folder to re-import new versions.
-* Build `Ros2ForUnty`. You can build it in standalone or overlay mode.
+    It does not update repositories that are already there. To import newer versions, delete `src\ros2cs` and run it again.
+5. Build the asset, in standalone or overlay mode (see [Standalone or overlay](README.md#standalone-or-overlay)):
     ```powershell
-    # standalone mode
-    ./build.ps1 -standalone
-    
-    # overlay mode
-    ./build.ps1
+    .\build.ps1 -standalone   # standalone
+    .\build.ps1               # overlay
     ```
-  * You can build with `-clean_install` to make sure your installation directory is cleaned before deploying.
-* Unity Asset is ready to import into your Unity project. You can find it in `install/asset/` directory.
-* (optionally) To create `.unitypackage` in `install/unity_package`
-  ```powershell
-  create_unity_package.ps1
-  ```
-  > *NOTE* Please provide path to your Unity executable when prompted. Unity license is required. In case your Unity license has expired, the `create_unity_package.ps1` won't throw any errors but `Ros2ForUnity.unitypackage` won't be generated too.
+    `-clean_install` empties the `install` directory first. Use it when you switch between standalone and overlay.
 
-## Build troubleshooting
+    The standalone build also copies the DLLs from outside ROS 2 that the plugins need: from the pixi environment (such as spdlog, {fmt} and OpenSSL) and the newest Visual C++ runtime it finds. It finds them with `dumpbin`, which is why it runs in the Developer PowerShell.
+6. The asset is in `install\asset\Ros2ForUnity`. Copy that folder into the `Assets` folder of your Unity project.
+7. (optional) Make a `.unitypackage` in `install\unity_package`. This needs a Unity licence: with an expired one, the script reports no error but makes no package.
+    ```powershell
+    .\create_unity_package.ps1 -unity_path <path to Unity.exe>
+    ```
 
-- If you see one of the following errors:
-><script_name> is not digitally signed
+## Using the asset
 
-><script_name> cannot be loaded because running scripts is disabled on this system
+- Standalone: nothing to install. The asset carries the ROS 2 DLLs and the Visual C++ runtime. Start Unity from an environment in which ROS 2 is not sourced.
+- Overlay: Unity must start from a terminal in which the pixi environment is active and ROS 2 is sourced (step 1 above), for example `& "<path to Unity.exe>" -projectPath <your project>`. Unity Hub keeps running in the background and starts the Editor with its own environment: quit it first, or start the Editor directly as above.
 
-Please execute `Set-ExecutionPolicy Bypass -Scope Process` in PS shell session to enable third party scripts execution only for this session. Otherwise please refer to official [Execution Policies](https://docs.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_execution_policies?view=powershell-7.1).
+## Troubleshooting
 
-- If you see the following error:
->     [4.437s] Traceback (most recent call last):
->     [4.437s]   File "<string>", line 1, in <module>
->     [4.437s]   File "C:\Python38\lib\site-packages\numpy\__init__.py", line 148, in <module>
->     [4.437s]     from . import _distributor_init
->     [4.437s]   File "C:\Python38\lib\site-packages\numpy\_distributor_init.py", line 26, in <module>
->     [4.437s]     WinDLL(os.path.abspath(filename))
->     [4.437s]   File "C:\Python38\lib\ctypes\__init__.py", line 373, in __init__
->     [4.453s]     self._handle = _dlopen(self._name, mode)
->     [4.453s] OSError: [WinError 193] %1 is not a valid Win32 application
->     [4.469s] CMake Error at C:/dev/ros2_foxy/share/rosidl_generator_py/cmake/rosidl_generator_py_generate_interfaces.cmake:213 (message)
->     [4.469s]   execute_process(C:/Python38/python.exe -c 'import
->     [4.469s]   numpy;print(numpy.get_include())') returned error code 1
->     [4.469s] Call Stack (most recent call first):
->     [4.469s]   C:/dev/ros2_foxy/share/ament_cmake_core/cmake/core/ament_execute_extensions.cmake:48 (include)
->     [4.469s]   C:/dev/ros2_foxy/share/rosidl_cmake/cmake/rosidl_generate_interfaces.cmake:286 (ament_execute_extensions)
->     [4.484s]   CMakeLists.txt:16 (rosidl_generate_interfaces)
-Please reinstall `numpy` package from python by typing:
-```powershell
-pip uninstall numpy
-pip install numpy
-```
-
-**If no solution of your problem is present in the section above, please make sure to check out `ros2cs` [Troubleshooting section](https://github.com/RobotecAI/ros2cs/blob/master/README-WINDOWS.md#troubleshooting)**
-
-## OS-Specific usage remarks
-
-> If the Asset is built with `-standalone` flag (the default), then nothing extra needs to be done.
-Otherwise, you have to source your ros distribution before launching either Unity3D Editor or Application.
-
-> Note that after you build the Asset, you can use it on a machine that has no ros2 installation (if built with `-standalone`).
-
-> You can simply copy over the `Ros2ForUnity` subdirectory to update your Asset.
+- `<script> is not digitally signed` or `<script> cannot be loaded because running scripts is disabled on this system`: allow scripts for the current PowerShell session with `Set-ExecutionPolicy Bypass -Scope Process`, see [Execution Policies](https://learn.microsoft.com/powershell/module/microsoft.powershell.core/about/about_execution_policies).
+- `Can't detect ROS2 version. Source your ros2 distro first.`: source ROS 2 (step 1) before `pull_repositories.ps1`.
+- Errors about paths that are too long, or files that cannot be found deep in `build`: enable long paths, or clone into a shorter path (prerequisite 4).
+- `Standalone: dumpbin was not found` in the build output: build in the Developer PowerShell for VS (step 1), otherwise the standalone asset misses DLLs.
+- .NET cannot restore packages: add the nuget.org feed with `dotnet nuget add source --name nuget.org https://api.nuget.org/v3/index.json`.
+- Unity and ROS 2 do not see each other, or the Unity Console shows errors: see [Troubleshooting](README.md#troubleshooting) in README.md.

@@ -1,68 +1,64 @@
-# ROS2 For Unity - Ubuntu 20.04 and 22.04
+# ROS2 For Unity - Ubuntu
 
-This readme contains information specific to Ubuntu 20.04/22.04. For general information, please see [README.md](README.md)
+**English** | [日本語](README-UBUNTU.ja.md)
+
+How to build the asset on Ubuntu, and remarks on using it there. For an overview and the release zips, see [README.md](README.md).
+
+| ROS 2 | Branch | Ubuntu |
+|---|---|---|
+| Jazzy | `jazzy` | 24.04 |
+| Humble | `humble` | 22.04 |
 
 ## Building
 
-We assume that working directory is `~/ros2-for-unity` and we are using `ROS2 galactic` (replace with `foxy` or `humble` where applicable).
-
 ### Prerequisites
 
-Start with installation of dependencies. Make sure to complete each step of `ros2cs` [Prerequisites section](https://github.com/RobotecAI/ros2cs/blob/master/README-UBUNTU.md#prerequisites).
+1. ROS 2 Jazzy or Humble, installed from the Debian packages as in the ROS 2 installation guide ([Jazzy](https://docs.ros.org/en/jazzy/Installation/Ubuntu-Install-Debs.html), [Humble](https://docs.ros.org/en/humble/Installation/Ubuntu-Install-Debs.html)), with `ros-<distro>-desktop` and `ros-dev-tools`.
+2. The other tools: the .NET 8 SDK, and `patchelf` for standalone builds.
+    ```bash
+    sudo apt install dotnet-sdk-8.0 patchelf
+    ```
+3. (optional) Cyclone DDS, which the standalone release zips carry next to Fast DDS:
+    ```bash
+    sudo apt install ros-jazzy-rmw-cyclonedds-cpp   # or ros-humble-rmw-cyclonedds-cpp
+    ```
 
 ### Steps
 
-* Clone this project.
+1. Clone the branch of your distribution and source ROS 2. Source it in every new terminal you build in.
     ```bash
-    git clone git@github.com:RobotecAI/ros2-for-unity.git ~/ros2-for-unity
-    ```
-* You need to source your ROS2 installation before you proceed, for each new open terminal. It is convenient to include this command in your `~/.profile` file.
-    ```bash
-    # galactic
-    . /opt/ros/galactic/setup.bash
-    ```
-* Enter `Ros2ForUnity` working directory.
-    ```bash
+    DISTRO=jazzy   # or humble
+    git clone -b $DISTRO https://github.com/ta9ma12/ros2-for-unity.git ~/ros2-for-unity
+    source /opt/ros/$DISTRO/setup.bash
     cd ~/ros2-for-unity
     ```
-* Set up you custom messages in `ros2_for_unity_custom_messages.repos`
-* Import necessary and custom messages repositories.
+2. (optional) List the repositories of your custom messages in `ros2_for_unity_custom_messages.repos`, see [Messages](README.md#messages).
+3. Import ros2cs, the message repositories and your custom messages into `src/ros2cs`:
     ```bash
     ./pull_repositories.sh
     ```
-    > *NOTE* `pull_repositories.sh` script doesn't update already existing repositories, you have to remove `src/ros2cs` folder to re-import new versions.
-* Build `Ros2ForUnty`. You can build it in standalone or overlay mode.
+    It does not update repositories that are already there. To import newer versions, delete `src/ros2cs` and run it again.
+4. Build the asset, in standalone or overlay mode (see [Standalone or overlay](README.md#standalone-or-overlay)):
     ```bash
-    # standalone mode
-    ./build.sh --standalone
-    
-    # overlay mode
-    ./build.sh
+    ./build.sh --standalone   # standalone
+    ./build.sh                # overlay
     ```
-    * You can add `--clean-install` flag to make sure your installation directory is cleaned before deploying.
-* Unity Asset is ready to import into your Unity project. You can find it in `install/asset/` directory.
-* (optionally) To create `.unitypackage` in `install/unity_package`
+    `--clean-install` empties the `install` directory first. Use it when you switch between standalone and overlay.
+5. The asset is in `install/asset/Ros2ForUnity`. Copy that folder into the `Assets` folder of your Unity project.
+6. (optional) Make a `.unitypackage` in `install/unity_package`. This needs a Unity licence.
     ```bash
-    create_unity_package.sh -u <your-path-to-unity-editor-executable>
+    ./create_unity_package.sh -u <path to the Unity Editor executable>
     ```
-    > *NOTE* Unity license is required. 
 
-## OS-Specific usage remarks
+## Using the asset
 
-You can run Unity Editor or App executable from GUI (clicking) or from terminal as long as ROS2 is sourced in your environment.
-The best way to ensure that system-wide is to add `source /opt/ros/foxy/setup.bash` to your `~/.profile` file.
-Note that you need to re-log for changes in `~/.profile` to take place.
-Running Unity Editor through Unity Hub is also supported.
+- Standalone: start Unity from an environment in which ROS 2 is not sourced.
+- Overlay: Unity must start from an environment in which the same ROS 2 distribution is sourced, for example from a terminal after `source /opt/ros/jazzy/setup.bash`. To start Unity from the desktop with ROS 2 sourced, add the `source` line to `~/.profile` and log in again.
+- Unity Hub keeps running in the background after its first start, and starts the Editor with the environment it was started with. If the Editor does not get your ROS 2 environment, quit Unity Hub and start it again from a terminal with ROS 2 sourced, or start the Editor directly: `<path to the Unity Editor executable> -projectPath <your project>`.
 
-## Usage troubleshooting
+## Troubleshooting
 
-**No ROS environment sourced. You need to source your ROS2 (..)**
-
-* If you see `"No ROS environment sourced. You need to source your ROS2 (..)"` message in Unity3D Editor, it means your environment was not sourced properly. This could happen if you run Unity but it redirects to Hub and ignores your console environment variables (this behavior can depend on Unity3D version). In such case, run project directly with `-projectPath` or add ros2 sourcing to your `~/.profile` file (you need to re-log for it to take effect).
-
-* Keep in mind that `UnityHub` stays in the background after its first launch and Unity Editor launch without `-projectPath` will redirect to it and the Hub will start Unity Editor. Since environment variables for the process are set on launch and inherited by child processes, your sourced ros2 environment in the console launching the Editor this way won't be applied. To make sure it applies (and to change between different ros2 distributions), make sure to terminate existing UnityHub process and run it with the correct ros2 distribution sourced.
-
-**There are no errors but I can't see topics published by Ros2ForUnity**
-
-* Make sure your dds config is correct.
-* Sometimes ROS2 daemon brakes up when changing network interfaces or ROS2 version. Try to stop it forcefully (`pkill -9 _ros2_daemon`) and restart (`ros2 daemon start`).
+- `Can't detect ROS2 version. Source your ros2 distro first.`: source ROS 2 before `pull_repositories.sh`.
+- `Patchelf missing. Standalone build requires patchelf.`: `sudo apt install patchelf`.
+- `Pull repositories with 'pull_repositories.sh' first.`: run `pull_repositories.sh` before `build.sh`.
+- Unity and ROS 2 do not see each other, or the Unity Console shows errors: see [Troubleshooting](README.md#troubleshooting) in README.md.
