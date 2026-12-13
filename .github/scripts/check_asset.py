@@ -122,13 +122,27 @@ def check_windows():
     print(f"{len(dlls)} DLLs")
     if not args.standalone:
         return
-    imports, delayed = {}, set()
+    imports, delayed, linkers = {}, set(), {}
     for name, path in dlls.items():
         pe = pefile.PE(str(path), fast_load=True)
         pe.parse_data_directories(directories=[pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_IMPORT"],
                                                pefile.DIRECTORY_ENTRY["IMAGE_DIRECTORY_ENTRY_DELAY_IMPORT"]])
         imports[name] = [e.dll.decode().lower() for e in getattr(pe, "DIRECTORY_ENTRY_IMPORT", [])]
         delayed.update(e.dll.decode().lower() for e in getattr(pe, "DIRECTORY_ENTRY_DELAY_IMPORT", []))
+        linkers[name] = (pe.OPTIONAL_HEADER.MajorLinkerVersion, pe.OPTIONAL_HEADER.MinorLinkerVersion)
+    # The Visual C++ runtime shipped has to be at least as new as the toolset (linker) of every DLL that
+    # uses it: std::mutex of the toolsets from 14.40 crashes with an older msvcp140.dll
+    if "msvcp140.dll" in dlls:
+        runtime = pefile.PE(str(dlls["msvcp140.dll"]))
+        info = runtime.VS_FIXEDFILEINFO[0]
+        version = (info.FileVersionMS >> 16, info.FileVersionMS & 0xFFFF)
+        users = {name: linkers[name] for name in dlls if any(VC_RUNTIME.match(dll) for dll in imports[name])}
+        newer = sorted(name for name, linker in users.items() if linker > version)
+        newest = max(users.values(), default=None)
+        print(f"Visual C++ runtime {version[0]}.{version[1]}, newest toolset of the DLLs using it: {newest}")
+        if newer:
+            errors.append(f"msvcp140.dll {version[0]}.{version[1]} is older than the toolset of {len(newer)} DLLs,"
+                          f" e.g. {[(name, users[name]) for name in newer[:3]]}")
     for name in sorted(run_time_closure(dlls, lambda n: imports[n])):
         for dll in imports[name]:
             system = dll.startswith(("api-ms-win-", "ext-ms-")) or (system32 / dll).exists()
