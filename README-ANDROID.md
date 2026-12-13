@@ -4,6 +4,10 @@ This readme explains how to build the asset with Android (`arm64-v8a`) plugins o
 
 The Android build cross-compiles `ros2cs` and the ROS2 core libraries with the Android NDK and adds them to the asset. Android plugins are always standalone: the device needs no ROS2 installation. The middleware is Fast DDS (`rmw_fastrtps_cpp`).
 
+## Using a release
+
+Download `Ros2ForUnity_<distro>_standalone_android.zip` from the [releases](https://github.com/ta9ma12/ros2-for-unity/releases), with the standalone zip of the same distribution for the system of your Unity Editor, e.g. `Ros2ForUnity_jazzy_standalone_ubuntu24.zip`. Unzip the standalone zip into the `Assets` folder of your project, then the Android zip over it (replace the files that are in both). Then set up the project as in [Unity project settings](#unity-project-settings).
+
 ## Building
 
 We assume that working directory is `~/ros2-for-unity` and we are using `ROS2 jazzy` (replace with `humble` where applicable).

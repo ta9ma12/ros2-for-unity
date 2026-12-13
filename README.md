@@ -49,7 +49,10 @@ This asset can be prepared in two flavours:
 
 The best way to start quickly is to use our releases.
 
-You can download pre-built [releases](https://github.com/RobotecAI/ros2-for-unity/releases) of the Asset that support both platforms and specific ros2 and Unity3D versions.
+You can download pre-built [releases](https://github.com/ta9ma12/ros2-for-unity/releases) of the Asset for specific ros2 distributions and platforms (releases up to 1.3.0 are in [RobotecAI/ros2-for-unity](https://github.com/RobotecAI/ros2-for-unity/releases)). Each zip holds the `Ros2ForUnity` folder of the Asset, which goes into the `Assets` folder of your Unity project:
+
+- `Ros2ForUnity_<distro>_<standalone|overlay>_<ubuntu22|ubuntu24|windows11>.zip` - the Asset for Ubuntu or Windows, in standalone or overlay mode (see above).
+- `Ros2ForUnity_<distro>_standalone_android.zip` - the Android plugins. Unzip it over the standalone zip of the same distribution for the system of your Unity Editor, so that the Editor can run your scenes too. See [README-ANDROID.md](README-ANDROID.md).
 
 ## Building
 

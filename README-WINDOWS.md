@@ -10,6 +10,16 @@ We assume that working directory is `C:\dev` and we are using `ROS2 galactic` (r
 
 It is necessary to complete all the steps for `ros2cs` [Prerequisites](https://github.com/RobotecAI/ros2cs/blob/master/README-WINDOWS.md#prerequisites) and consider [Important notices](https://github.com/RobotecAI/ros2cs/blob/master/README-WINDOWS.md#important-notices) sections.
 
+The recent ROS 2 Humble and Jazzy binary releases for Windows (e.g. `ros2-humble-20260220-windows-release-amd64.zip`, `ros2-jazzy-20260128-windows-release-amd64.zip`) are built with the dependencies of `pixi.toml` in the branch of the distribution in [ros2/ros2](https://github.com/ros2/ros2) (conda-forge packages, Python 3.10 for Humble, 3.12 for Jazzy). Install them as in the [Jazzy installation guide](https://docs.ros.org/en/jazzy/Installation/Windows-Install-Binary.html), with the `pixi.toml` of your distribution, and build in a `Developer PowerShell for VS` in which the pixi environment is active and ROS 2 is sourced, e.g.:
+
+```powershell
+cd C:\pixi_ws
+pixi shell
+C:\pixi_ws\ros2-windows\local_setup.ps1
+```
+
+The standalone build copies the DLLs from outside ROS 2 that the ROS 2 libraries need (from the pixi environment, such as spdlog and fmt, and the Visual C++ runtime) with `dumpbin`, which comes with Visual Studio. [`.github/workflows/build.yml`](.github/workflows/build.yml) builds both distributions this way.
+
 ### Steps
 
 * Make sure [long paths on Windows are enabled](https://github.com/RobotecAI/ros2cs/blob/master/README-WINDOWS.md#important-notices)

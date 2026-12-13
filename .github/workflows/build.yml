@@ -1,6 +1,7 @@
 # Builds the assets of this branch, in the layout of the release zips, and checks them:
-# - Ubuntu and Windows, standalone and overlay: the ros2cs talker and listener against the ros2 CLI,
-#   and the libraries loaded at run time (standalone: without the ROS 2 installation)
+# - Ubuntu and Windows, standalone and overlay: the ros2cs talker and listener against the ros2 CLI
+#   (standalone: with the plugins of the asset only, nothing of the ROS 2 installation), and the
+#   libraries loaded at run time (standalone: without the ROS 2 installation)
 # - Android: cross-compiled with the NDK of the runner, the libraries checked without a device
 # The ROS 2 distribution is the ros2cs version in ros2cs.repos, the branch of the same name.
 name: Build assets
@@ -68,7 +69,7 @@ jobs:
             echo '### Package versions'
             echo '```'
             dpkg-query -W -f '${Package} ${Version}\n' "ros-${DISTRO}-*" | grep -E "^ros-${DISTRO}-(rcl|rcl-yaml-param-parser|rcl-logging-interface|rcl-logging-spdlog|rcutils|rcpputils|rmw|rmw-implementation|rmw-dds-common|rmw-fastrtps-cpp|rmw-fastrtps-shared-cpp|rmw-cyclonedds-cpp|cyclonedds|iceoryx-[a-z-]*|fastrtps|fastcdr|foonathan-memory-vendor|rosidl-[a-z-]*|tracetools|ament-index-cpp|spdlog-vendor|libyaml-vendor|tf2|tf2-ros|common-interfaces|rcl-interfaces|example-interfaces|unique-identifier-msgs) " | awk 'NF == 2'
-            dpkg-query -W -f '${Package} ${Version}\n' 'liblttng-ust*' 'libspdlog*' 'libfmt*' 'libyaml-0*' 'libtinyxml2*' 2>/dev/null | awk 'NF == 2'
+            dpkg-query -W -f '${Package} ${Version}\n' 'liblttng-ust*' 'libnuma*' 'libspdlog*' 'libfmt*' 'libyaml-0*' 'libtinyxml2*' 2>/dev/null | awk 'NF == 2'
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Pull repositories
@@ -104,7 +105,12 @@ jobs:
         run: |
           source /opt/ros/${DISTRO}/setup.bash
           if [ "$DISTRO" = humble ]; then export ROS_LOCALHOST_ONLY=1; else export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST; fi
-          .github/scripts/ros2cs_smoke_test.sh install
+          if [ "${{ matrix.mode }}" = standalone ]; then
+            # The talker and the listener with the plugins of the asset only
+            .github/scripts/ros2cs_smoke_test.sh install install/asset/Ros2ForUnity/Plugins/Linux/x86_64
+          else
+            .github/scripts/ros2cs_smoke_test.sh install
+          fi
       # Which system libraries a machine without ROS 2 needs: a clean Ubuntu image lists the missing ones
       - name: System libraries that the standalone plugins need from Ubuntu
         if: matrix.mode == 'standalone'
@@ -211,6 +217,27 @@ jobs:
             '. C:\pixi_ws\ros2-windows\local_setup.ps1'
           ) | Out-File -Encoding utf8 "$env:RUNNER_TEMP\ros_env.ps1"
           "ROS_BIN=C:\pixi_ws\ros2-windows\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+      - name: Versions of the ROS 2 packages the plugins come from
+        continue-on-error: true
+        run: |
+          $ros = "C:\pixi_ws\ros2-windows"
+          $names = @('rcl', 'rcl_yaml_param_parser', 'rcl_logging_interface', 'rcl_logging_spdlog', 'rcutils',
+            'rcpputils', 'rmw', 'rmw_implementation', 'rmw_dds_common', 'rmw_fastrtps_cpp', 'rmw_fastrtps_shared_cpp',
+            'rmw_cyclonedds_cpp', 'rosidl_runtime_c', 'rosidl_typesupport_c', 'rosidl_typesupport_cpp',
+            'rosidl_typesupport_fastrtps_c', 'rosidl_typesupport_fastrtps_cpp', 'rosidl_typesupport_introspection_c',
+            'rosidl_dynamic_typesupport', 'rosidl_dynamic_typesupport_fastrtps', 'tracetools', 'ament_index_cpp',
+            'libyaml_vendor', 'spdlog_vendor', 'foonathan_memory_vendor', 'fastrtps', 'fastcdr', 'CycloneDDS',
+            'iceoryx_posh', 'tf2', 'tf2_ros', 'common_interfaces', 'rcl_interfaces', 'example_interfaces',
+            'unique_identifier_msgs')
+          $lines = foreach ($name in $names) {
+            $xml = Join-Path $ros "share\$name\package.xml"
+            if (Test-Path $xml) { "$name $(([xml](Get-Content $xml)).package.version)"; continue }
+            $config = Get-ChildItem "$ros\share\$name", "$ros\lib\cmake\$name" -Filter "*onfig*ersion.cmake" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($config -and ((Get-Content $config.FullName -Raw) -match 'PACKAGE_VERSION "([^"]+)"')) { "$name $($Matches[1])" }
+          }
+          $list = $lines | Out-String
+          Write-Output $list
+          Add-Content $env:GITHUB_STEP_SUMMARY -Value @('### ROS 2 package versions', '```', $list, '```')
       - name: Versions of the pixi packages
         run: |
           $list = pixi list --manifest-path C:\pixi_ws\pixi.toml | Out-String
@@ -250,4 +277,9 @@ jobs:
         run: |
           . "$env:RUNNER_TEMP\ros_env.ps1"
           if ($env:DISTRO -eq "humble") { $env:ROS_LOCALHOST_ONLY = "1" } else { $env:ROS_AUTOMATIC_DISCOVERY_RANGE = "LOCALHOST" }
-          .github\scripts\ros2cs_smoke_test.ps1 install
+          if ("${{ matrix.mode }}" -eq "standalone") {
+            # The talker and the listener with the plugins of the asset only, as in Unity
+            .github\scripts\ros2cs_smoke_test.ps1 install install\asset\Ros2ForUnity\Plugins\Windows\x86_64
+          } else {
+            .github\scripts\ros2cs_smoke_test.ps1 install
+          }
