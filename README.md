@@ -60,7 +60,7 @@ Build the asset yourself to add custom messages:
 
 The release zips contain the standard messages (`std_msgs`, `geometry_msgs`, `sensor_msgs`, `nav_msgs`, `tf2_msgs` and more). To use your own:
 
-1. Add your message package to `ros2_for_unity_custom_messages.repos`:
+1. Add your message package under `repositories:` in `ros2_for_unity_custom_messages.repos`:
     ```yaml
     repositories:
       src/ros2cs/custom_messages/my_msgs:
@@ -76,7 +76,7 @@ The release zips contain the standard messages (`std_msgs`, `geometry_msgs`, `se
 ## Troubleshooting
 
 - Nothing arrives: use the same `ROS_DOMAIN_ID` in Unity's environment and in ROS 2, and the same network. If ROS 2 is limited to localhost (`ROS_LOCALHOST_ONLY=1` for Humble, `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST` for Jazzy), set it for Unity too.
-- `No ROS environment sourced`: an overlay asset needs ROS 2 sourced. Start Unity from a terminal where ROS 2 is sourced (quit Unity Hub first, it keeps its own environment).
+- `ROS2 version in 'ros2cs' metadata doesn't match currently sourced version`: an overlay asset needs ROS 2 of the same distribution sourced. Start Unity from a terminal where it is sourced (quit Unity Hub first, it keeps its own environment).
 - `You should not source ROS2 in 'ros2-for-unity' standalone build`: start Unity without ROS 2 sourced.
 
 ## Licence
