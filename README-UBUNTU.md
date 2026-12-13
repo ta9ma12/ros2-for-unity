@@ -11,6 +11,7 @@ Jazzy builds on Ubuntu 24.04, Humble on Ubuntu 22.04.
     ```bash
     sudo apt install dotnet-sdk-8.0 patchelf
     ```
+- Optional: `ros-<distro>-rmw-cyclonedds-cpp`, to have CycloneDDS in a standalone asset too (the release zips have it).
 
 ## 2. Build
 

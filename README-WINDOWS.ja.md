@@ -18,7 +18,7 @@ Windows 10 / 11（x64）で、Jazzy と Humble をビルドできます。
 ```powershell
 cd C:\pixi_ws
 pixi shell
-C:\pixi_ws\ros2-windows\local_setup.ps1
+. C:\pixi_ws\ros2-windows\local_setup.ps1
 
 $distro = "jazzy"   # または "humble"
 git clone -b $distro https://github.com/ta9ma12/ros2-for-unity.git C:\dev\ros2-for-unity

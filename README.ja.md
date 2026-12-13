@@ -60,7 +60,7 @@ if (ros2Unity.Ok()) {
 
 リリース zip には標準メッセージ（`std_msgs`・`geometry_msgs`・`sensor_msgs`・`nav_msgs`・`tf2_msgs` など）が入っています。自作のメッセージを使うには：
 
-1. メッセージパッケージを `ros2_for_unity_custom_messages.repos` に追加します。
+1. `ros2_for_unity_custom_messages.repos` の `repositories:` の下に、メッセージパッケージを追加します。
     ```yaml
     repositories:
       src/ros2cs/custom_messages/my_msgs:
@@ -76,7 +76,7 @@ if (ros2Unity.Ok()) {
 ## トラブルシューティング
 
 - メッセージが届かない：Unity の環境と ROS 2 側で、`ROS_DOMAIN_ID` とネットワークを揃えてください。ROS 2 側を localhost に限定している場合（Humble は `ROS_LOCALHOST_ONLY=1`、Jazzy は `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`）は、Unity にも同じ設定をしてください。
-- `No ROS environment sourced`：overlay 版には ROS 2 の source が必要です。ROS 2 を source した端末から Unity を起動してください（Unity Hub は自分の環境を持ち続けるので、先に終了しておきます）。
+- `ROS2 version in 'ros2cs' metadata doesn't match currently sourced version`：overlay 版には、同じディストリビューションの ROS 2 の source が必要です。source した端末から Unity を起動してください（Unity Hub は自分の環境を持ち続けるので、先に終了しておきます）。
 - `You should not source ROS2 in 'ros2-for-unity' standalone build`：ROS 2 を source せずに Unity を起動してください。
 
 ## ライセンス

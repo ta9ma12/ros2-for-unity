@@ -11,6 +11,7 @@ Jazzy は Ubuntu 24.04、Humble は Ubuntu 22.04 でビルドします。
     ```bash
     sudo apt install dotnet-sdk-8.0 patchelf
     ```
+- 任意：`ros-<distro>-rmw-cyclonedds-cpp`。standalone 版に CycloneDDS も入れたいときに入れます（リリース zip には入っています）。
 
 ## 2. ビルドする
 
